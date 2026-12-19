@@ -1,0 +1,51 @@
+name: Windows-Build
+
+# Nur auf Anforderung (Actions > Windows-Build > Run workflow), damit Pushes keine
+# Build-Minuten verbrauchen.
+on:
+  workflow_dispatch:
+
+# liest nur den Code; der Build wird als Artefakt übergeben
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Rust-Toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Tests (Protokoll)
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Abhängigkeiten
+        run: npm install
+
+      - name: Installer bauen
+        run: npm run tauri build
+
+      - name: Paket zusammenstellen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/nsis/*.exe" dist/
+          Copy-Item src-tauri/target/release/cm2020-lademonitor.exe "dist/CM2020 Lademonitor.exe"
+          Copy-Item LICENSE, NOTICE.md, THIRD_PARTY_LICENSES.md dist/
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: CM2020-Lademonitor-Windows
+          path: dist/

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CM2020 Lademonitor</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="kopf">
+    <h1>CM2020 <span class="akzent">Lademonitor</span></h1>
+    <nav class="reiter" aria-label="Ansichten">
+      <button type="button" data-ansicht="live" aria-current="page">Live</button>
+      <button type="button" data-ansicht="kurven">Kurven</button>
+      <button type="button" data-ansicht="akkus">Akkus</button>
+      <button type="button" data-ansicht="einstellungen">Einstellungen</button>
+    </nav>
+    <div class="verbindung mono" id="verbindung"><span class="punkt"></span><span id="verbindung-text">nicht verbunden</span></div>
+  </header>
+
+  <main>
+    <section class="ansicht" id="live" aria-label="Live-Übersicht">
+      <div class="raster" id="raster"></div>
+    </section>
+
+    <section class="ansicht" id="kurven" aria-label="Kurven" hidden>
+      <div class="dreispaltig">
+        <aside class="spalte-schmal">
+          <div class="etikett">Schächte</div>
+          <div id="schacht-liste" class="schacht-liste"></div>
+        </aside>
+        <section class="karte diagramm-karte">
+          <div class="zeile">
+            <h2 id="kurven-titel">Schacht 1</h2>
+            <span class="leise" id="kurven-unter"></span>
+          </div>
+          <div class="legende">
+            <span><i class="strich laden"></i>Spannung</span>
+            <span><i class="strich entladen"></i>Strom</span>
+            <span><i class="kreis"></i>Messpunkt (Leerlauf)</span>
+          </div>
+          <p class="leer-hinweis" id="kurven-leer">Für diesen Schacht gibt es noch keine Aufzeichnung.</p>
+          <svg id="diagramm-spannung" viewBox="0 0 680 270" role="img" aria-label="Spannungsverlauf"></svg>
+          <svg id="diagramm-strom" viewBox="0 0 680 140" role="img" aria-label="Stromverlauf"></svg>
+        </section>
+        <aside class="spalte-breit">
+          <div class="karte">
+            <div class="etikett">Messwerte</div>
+            <dl class="werte" id="kurven-werte"></dl>
+          </div>
+          <div class="karte">
+            <div class="etikett">Akku in diesem Schacht</div>
+            <label class="feld">
+              <span class="leise">Zuordnung</span>
+              <select id="akku-auswahl"></select>
+            </label>
+            <p class="leise" id="akku-info"></p>
+          </div>
+          <div class="knopfreihe">
+            <button type="button" class="knopf primaer" id="csv-export">CSV exportieren</button>
+          </div>
+          <p class="leise klein" id="export-hinweis"></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="ansicht" id="akkus" aria-label="Akku-Archiv" hidden>
+      <div class="zweispaltig">
+        <section class="haupt">
+          <div class="zeile">
+            <h2>Akkus</h2>
+            <span class="leise" id="akku-anzahl"></span>
+            <button type="button" class="knopf primaer rechts" id="akku-neu">Akku anlegen</button>
+          </div>
+          <div class="karte ohne-rand">
+            <table class="tabelle">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Typ</th>
+                  <th scope="col" class="zahl">Nenn</th>
+                  <th scope="col" class="zahl">Gemessen</th>
+                  <th scope="col">Zustand</th>
+                  <th scope="col" class="zahl">Läufe</th>
+                  <th scope="col" class="zahl">Zuletzt</th>
+                </tr>
+              </thead>
+              <tbody id="akku-tabelle"></tbody>
+            </table>
+          </div>
+          <p class="leise klein">Gemessen = entladene Kapazität des letzten vollständigen Laufs mit CHK, CYC oder ALV, in mAh.</p>
+        </section>
+        <aside class="spalte-detail" id="akku-detail" hidden>
+          <div class="karte">
+            <div class="etikett" id="detail-name"></div>
+            <p class="leise">Gemessene Kapazität je Lauf</p>
+            <svg id="diagramm-kapazitaet" viewBox="0 0 300 150" role="img" aria-label="Kapazitätsverlauf"></svg>
+          </div>
+          <div class="karte">
+            <div class="etikett">Letzte Läufe</div>
+            <ul class="laufliste" id="detail-laeufe"></ul>
+          </div>
+          <button type="button" class="knopf" id="akku-loeschen">Akku löschen</button>
+        </aside>
+      </div>
+    </section>
+
+    <section class="ansicht" id="einstellungen" aria-label="Einstellungen" hidden>
+      <div class="zweispaltig">
+        <section class="karte schmal">
+          <h2>Verbindung</h2>
+          <label class="feld">
+            <span class="leise">Schnittstelle</span>
+            <select id="port-auswahl"></select>
+          </label>
+          <div class="knopfreihe">
+            <button type="button" class="knopf" id="ports-neu">Neu suchen</button>
+            <button type="button" class="knopf primaer" id="verbinden">Verbinden</button>
+          </div>
+          <p class="leise klein">9600 Baud, 8 Datenbits, keine Parität, 1 Stoppbit. Das Ladegerät braucht ein Nullmodemkabel bzw. einen USB-Nullmodem-Adapter.</p>
+          <p class="fehler" id="verbindung-fehler"></p>
+        </section>
+        <section class="karte haupt">
+          <div class="zeile">
+            <h2>Rohdaten</h2>
+            <span class="leise">empfangene Bytes in Hex, neueste unten</span>
+            <button type="button" class="knopf rechts" id="roh-leeren">Leeren</button>
+          </div>
+          <pre class="roh mono" id="rohdaten"></pre>
+        </section>
+      </div>
+    </section>
+    <section class="ansicht" id="info" aria-label="Info" hidden>
+      <div class="info">
+        <img src="symbol.png" width="72" height="72" alt="">
+        <h2>CM2020 Lademonitor <span class="leise version" id="version"></span></h2>
+        <p>© 2026 Peter Schäfer (RetroPeter)</p>
+        <p class="leise">Für den Voltcraft Charge Manager 2020</p>
+        <p><a href="https://www.RetroPeter.de">www.RetroPeter.de</a></p>
+        <hr>
+        <div class="kaffee">
+          <p>Wenn du das Projekt unterstützen willst, freue ich mich über einen Kaffee. Der CM2020 Lademonitor bleibt kostenlos und frei.</p>
+          <a class="kaffee-knopf" href="https://www.buymeacoffee.com/RetroPeter"><svg width="18" height="18" viewBox="-9 -10 18 18" aria-hidden="true" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M-8 -3 L4 -3 L4 3 L1 7 L-5 7 L-8 3 Z"></path><path d="M4 -1 L7 -1 L8 1 L7 3 L4 3"></path><path d="M-4 -9 L-3 -6 M0 -9 L1 -6"></path></svg>Buy me a coffee</a>
+        </div>
+        <hr>
+        <p class="leise">Freie Software unter der GNU Affero General Public License, Version 3 oder später.</p>
+        <p class="linkreihe">
+          <a href="https://github.com/RetroPeter/CM2020-Lademonitor">Quellcode</a>
+          <a href="https://github.com/RetroPeter/CM2020-Lademonitor/issues">Fehler melden</a>
+          <a href="https://github.com/RetroPeter/CM2020-Lademonitor/blob/main/THIRD_PARTY_LICENSES.md">Lizenzen</a>
+        </p>
+        <hr>
+        <h3>Zweckbestimmung und Nutzungshinweise</h3>
+        <ol class="zweck">
+          <li><b>1. Wofür der CM2020 Lademonitor gedacht ist.</b> Anzeigen, Aufzeichnen und Auswerten der Messwerte, die der Voltcraft Charge Manager 2020 über seine serielle Schnittstelle sendet, und Verwalten eigener Akkus.</li>
+          <li><b>2. Was er nicht macht.</b> Er steuert das Ladegerät nicht: Er startet und stoppt keine Programme und greift nicht in das Laden ein. Für das sichere Laden ist allein das Ladegerät zuständig.</li>
+          <li><b>3. Keine Sicherheitsüberwachung.</b> Nicht dafür entwickelt oder geprüft, vor Überhitzung, Brand oder defekten Akkus zu warnen. Bitte die Hinweise der Hersteller von Ladegerät und Akkus beachten und nicht unbeaufsichtigt laden.</li>
+          <li><b>4. Messwerte ohne Gewähr.</b> Die Werte stammen vom Ladegerät, das Protokoll ist vom Hersteller nicht offiziell beschrieben. Abweichungen sind möglich; die Anzeige ist kein kalibriertes Messgerät.</li>
+          <li><b>5. Daten sichern.</b> Akkus, Läufe und Messwerte liegen lokal in einer Datenbank im App-Datenordner. Bitte regelmäßig zusätzlich sichern.</li>
+          <li><b>6. Open Source und unabhängig.</b> Kostenlos und außerhalb einer Geschäftstätigkeit bereitgestellt; der Quellcode ist öffentlich. Kein Produkt von Conrad oder Voltcraft und nicht mit ihnen verbunden.</li>
+          <li><b>7. Updates.</b> Fehlerbehebungen und Sicherheits-Updates nach Möglichkeit. Bitte immer die aktuelle Version nutzen.</li>
+          <li><b>8. Kontakt.</b> Fehler und Sicherheitslücken bitte über GitHub Issues melden.</li>
+        </ol>
+        <p><a href="https://github.com/RetroPeter/CM2020-Lademonitor/issues">Fehler und Sicherheitslücken melden</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="fuss">
+    <span id="fuss-letzter">Noch keine Daten empfangen</span>
+    <span id="fuss-belegt"></span>
+    <button type="button" class="info-knopf" id="info-knopf" aria-label="Info und Lizenz">i</button>
+  </footer>
+
+  <dialog id="akku-dialog">
+    <form method="dialog" id="akku-form" class="dialog-form">
+      <h2>Akku anlegen</h2>
+      <label class="feld"><span class="leise">Name</span><input name="name" required maxlength="60" placeholder="z. B. Eneloop Pro 07"></label>
+      <label class="feld"><span class="leise">Typ</span><input name="typ" list="typen" maxlength="30" placeholder="z. B. NiMH AA"></label>
+      <datalist id="typen">
+        <option value="NiMH AA"></option><option value="NiMH AAA"></option><option value="NiMH C"></option>
+        <option value="NiMH D"></option><option value="NiMH 9V"></option><option value="NiCd AA"></option>
+      </datalist>
+      <label class="feld"><span class="leise">Nennkapazität (mAh)</span><input name="nenn" type="number" min="1" max="20000" required></label>
+      <p class="fehler" id="akku-fehler"></p>
+      <div class="knopfreihe">
+        <button type="button" class="knopf" id="akku-abbrechen">Abbrechen</button>
+        <button type="submit" class="knopf primaer">Anlegen</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
