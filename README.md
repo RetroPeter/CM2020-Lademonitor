@@ -37,6 +37,8 @@ gibt es seit Jahren nicht mehr; der Lademonitor ersetzt sie für Windows, späte
   gemessener Kapazität und Zustand in Prozent, Kapazitätsverlauf und Läufe je Akku
 - **Einstellungen:** Schnittstelle wählen, Verbindung merken, Rohdaten-Monitor zum Prüfen der
   Verbindung
+- **Aufnahme und Wiedergabe:** den Datenstrom des Ladegeräts aufzeichnen und später ohne Gerät
+  abspielen (1-, 10- oder 60-fach); Läufe aus einer Wiedergabe werden nicht gespeichert
 - **Meldungen:** Windows-Benachrichtigung, wenn ein Lauf fertig ist oder das Ladegerät einen Fehler meldet
 - **Neu verbinden:** bricht die Verbindung ab, versucht der Lademonitor es von selbst wieder
 - **Sprache:** Deutsch und Englisch, Umschalter DE/EN unten rechts
@@ -83,9 +85,10 @@ liegt danach als Download beim Lauf.
 ## Projektaufbau
 
 ```
-src/                     Oberfläche (Live, Kurven, Akkus, Einstellungen, Info)
+src/                     Oberfläche (Live, Kurven, Akkus, Einstellungen, Info), texte.js: Deutsch/Englisch
 src-tauri/src/protokoll.rs  Datensätze des Ladegeräts lesen, Datenstrom synchronisieren
-src-tauri/src/monitor.rs    serielle Verbindung, Läufe erkennen und aufzeichnen
+src-tauri/src/monitor.rs    serielle Verbindung, Neuverbinden, Wiedergabe, Läufe erkennen
+src-tauri/src/rohdaten.rs   Rohdaten aufzeichnen und Aufnahmen lesen
 src-tauri/src/speicher.rs   SQLite-Datenbank für Akkus, Läufe und Messwerte
 src-tauri/src/lib.rs        Befehle für die Oberfläche
 branding/                Logo, Schriftzug, App-Symbole

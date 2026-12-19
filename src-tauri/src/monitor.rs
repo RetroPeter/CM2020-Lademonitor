@@ -1,7 +1,8 @@
 //! Verbindung zum Ladegerät und Zuordnung der Datensätze zu Läufen.
 
-use std::io::{ErrorKind, Read};
+use std::io::ErrorKind;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -11,6 +12,7 @@ use serialport::{DataBits, FlowControl, Parity, StopBits};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::protokoll::{Datensatz, Phase, Synchronisierer, SCHACHT_ANZAHL};
+use crate::rohdaten::{hex, Aufnahme, Block};
 use crate::speicher::Speicher;
 
 pub const BAUDRATE: u32 = 9600;
@@ -86,12 +88,55 @@ impl Monitor {
 /// Fehler gehen als `kennung|wert|…` an die Oberfläche, die sie übersetzt (texte.js, „fehler.*“).
 pub struct Zustand {
     pub monitor: Mutex<Monitor>,
+    /// Lesefaden der Verbindung oder der Wiedergabe, mit seinem Stoppsignal.
     leser: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>>,
+    aufnahme: Mutex<Option<Aufnahme>>,
+    /// Der echte Monitor, solange eine Wiedergabe in eine Datenbank im Arbeitsspeicher schreibt.
+    pausiert: Mutex<Option<Monitor>>,
 }
 
 impl Zustand {
     pub fn neu(monitor: Monitor) -> Self {
-        Self { monitor: Mutex::new(monitor), leser: Mutex::new(None) }
+        Self { monitor: Mutex::new(monitor), leser: Mutex::new(None), aufnahme: Mutex::new(None), pausiert: Mutex::new(None) }
+    }
+
+    pub fn aufnahme_starten(&self, pfad: PathBuf) -> Result<(), String> {
+        let aufnahme = Aufnahme::neu(pfad).map_err(|e| format!("aufnahme_datei|{e}"))?;
+        *self.aufnahme.lock().unwrap() = Some(aufnahme);
+        Ok(())
+    }
+
+    /// Beendet die Aufnahme und gibt ihren Pfad zurück.
+    pub fn aufnahme_beenden(&self) -> Option<PathBuf> {
+        self.aufnahme.lock().unwrap().take().map(|a| a.pfad)
+    }
+
+    fn aufzeichnen(&self, roh: &[u8]) {
+        if let Some(aufnahme) = self.aufnahme.lock().unwrap().as_mut() {
+            if let Err(e) = aufnahme.schreiben(roh) {
+                eprintln!("Aufnahme: {e}");
+            }
+        }
+    }
+
+    /// Spielt eine Aufnahme ab, als wäre das Gerät angeschlossen. Läufe und Messwerte gehen
+    /// in eine Datenbank im Arbeitsspeicher; danach ist der echte Stand wieder da.
+    pub fn wiedergabe(&self, bloecke: Vec<Block>, tempo: u32, app: AppHandle) -> Result<(), String> {
+        self.trennen();
+        let leer = Monitor::neu(Speicher::im_speicher().map_err(|e| e.to_string())?);
+        let echt = std::mem::replace(&mut *self.monitor.lock().unwrap(), leer);
+        *self.pausiert.lock().unwrap() = Some(echt);
+        let stopp = Arc::new(AtomicBool::new(false));
+        let signal = stopp.clone();
+        let faden = thread::spawn(move || abspielen(bloecke, tempo, signal, app));
+        *self.leser.lock().unwrap() = Some((stopp, faden));
+        Ok(())
+    }
+
+    fn wiedergabe_beenden(&self) {
+        if let Some(echt) = self.pausiert.lock().unwrap().take() {
+            *self.monitor.lock().unwrap() = echt;
+        }
     }
 
     pub fn verbinden(&self, port: &str, app: AppHandle) -> Result<(), String> {
@@ -192,6 +237,7 @@ fn lesen(verbindung: &mut dyn serialport::SerialPort, stopp: &AtomicBool, app: &
             Err(e) if e.kind() == ErrorKind::TimedOut => continue,
             Err(e) => return Some(format!("abgebrochen|{e}")),
         };
+        app.state::<Zustand>().aufzeichnen(&puffer[..n]);
         verarbeiten_roh(app, &mut sync, &puffer[..n]);
     }
     None
@@ -216,6 +262,25 @@ fn verarbeiten_roh(app: &AppHandle, sync: &mut Synchronisierer, roh: &[u8]) {
     }
 }
 
-fn hex(daten: &[u8]) -> String {
-    daten.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
+#[derive(Clone, Serialize)]
+struct WiedergabeMeldung {
+    aktiv: bool,
+    tempo: u32,
+}
+
+/// Gibt die Blöcke im Takt der Aufnahme weiter, `tempo`-fach beschleunigt.
+fn abspielen(bloecke: Vec<Block>, tempo: u32, stopp: Arc<AtomicBool>, app: AppHandle) {
+    let _ = app.emit("wiedergabe", WiedergabeMeldung { aktiv: true, tempo });
+    let mut sync = Synchronisierer::default();
+    let mut vorher = 0;
+    for (ms, roh) in bloecke {
+        let pause = Duration::from_millis(ms.saturating_sub(vorher) / u64::from(tempo));
+        vorher = ms;
+        if warten(&stopp, pause) {
+            break;
+        }
+        verarbeiten_roh(&app, &mut sync, &roh);
+    }
+    app.state::<Zustand>().wiedergabe_beenden();
+    let _ = app.emit("wiedergabe", WiedergabeMeldung { aktiv: false, tempo });
 }

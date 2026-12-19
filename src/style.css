@@ -49,7 +49,7 @@ button, input, select { font: inherit; color: inherit; }
 .verbindung { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--leise); }
 .punkt { width: 8px; height: 8px; border-radius: 50%; background: var(--aus); }
 .verbindung.an .punkt { background: var(--fertig); }
-.verbindung.wartet .punkt { background: var(--laden); }
+.verbindung.wartet .punkt, .verbindung.wiedergabe .punkt { background: var(--laden); }
 .fuss { height: 36px; flex: none; padding: 0 32px; display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--linie); font-size: 12px; color: var(--leise); }
 
 main { flex: 1; min-height: 0; overflow: auto; }
@@ -61,6 +61,10 @@ main { flex: 1; min-height: 0; overflow: auto; }
 .karte.ohne-rand { padding: 0; overflow: hidden; }
 .zeile { display: flex; align-items: center; gap: 16px; }
 .rechts { margin-left: auto; }
+.umbruch { flex-wrap: wrap; gap: 10px; }
+.trenner { width: 1px; height: 28px; background: var(--linie-stark); margin: 0 4px; }
+.feld.zeilig { flex-direction: row; align-items: center; gap: 8px; }
+.feld.zeilig select { height: 44px; }
 .knopfreihe { display: flex; gap: 10px; }
 .knopf { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--linie-stark); background: none; cursor: pointer; }
 .knopf:hover { border-color: var(--leise); }
@@ -140,7 +144,7 @@ main { flex: 1; min-height: 0; overflow: auto; }
 
 /* Einstellungen */
 .schmal { width: 340px; flex: none; }
-.roh { margin: 0; height: 480px; overflow: auto; padding: 12px; background: var(--grund); border-radius: 8px; font-size: 12px; color: var(--text-2); white-space: pre-wrap; word-break: break-all; }
+.roh { margin: 0; height: 380px; overflow: auto; padding: 12px; background: var(--grund); border-radius: 8px; font-size: 12px; color: var(--text-2); white-space: pre-wrap; word-break: break-all; }
 
 /* Dialog */
 dialog { background: var(--flaeche); color: var(--text); border: 1px solid var(--linie-stark); border-radius: 12px; padding: 24px; width: 380px; }

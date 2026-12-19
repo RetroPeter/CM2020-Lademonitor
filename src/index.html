@@ -130,6 +130,17 @@
             <button type="button" class="knopf rechts" id="roh-leeren" data-t="einst.leeren">Leeren</button>
           </div>
           <pre class="roh mono" id="rohdaten"></pre>
+          <div class="zeile umbruch">
+            <button type="button" class="knopf" id="aufnahme" data-t="aufnahme.starten">Aufnahme starten</button>
+            <span class="trenner"></span>
+            <button type="button" class="knopf" id="wiedergabe" data-t="wiedergabe.oeffnen">Aufnahme abspielen …</button>
+            <label class="feld zeilig"><span class="leise" data-t="wiedergabe.tempo">Tempo</span>
+              <select id="tempo"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select>
+            </label>
+            <input type="file" id="wiedergabe-datei" accept=".txt,text/plain" hidden>
+          </div>
+          <p class="leise klein" id="aufnahme-hinweis" data-t="aufnahme.hinweis">Eine Aufnahme speichert den Datenstrom des Ladegeräts in den Download-Ordner. Abgespielt verhält sie sich wie das angeschlossene Gerät; Läufe aus einer Wiedergabe werden nicht gespeichert.</p>
+          <p class="leise klein" id="aufnahme-status"></p>
         </section>
       </div>
     </section>

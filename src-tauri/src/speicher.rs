@@ -90,6 +90,13 @@ impl Speicher {
         Ok(Self { db })
     }
 
+    /// Eine leere Datenbank im Arbeitsspeicher, für die Wiedergabe einer Aufnahme.
+    pub fn im_speicher() -> Result<Self> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(SCHEMA)?;
+        Ok(Self { db })
+    }
+
     pub fn lauf_starten(&self, schacht: u8, programm: Option<&str>, akku: Option<i64>, ts: i64) -> Result<i64> {
         self.db.execute(
             "INSERT INTO laeufe (schacht, akku_id, programm, start) VALUES (?1, ?2, ?3, ?4)",

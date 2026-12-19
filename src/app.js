@@ -27,6 +27,9 @@ const zustand = {
   rohdaten: [],
   letzterEmpfang: 0,
   verbindung: { verbunden: false, neuerVersuch: false, port: "", fehler: null },
+  wiedergabe: { aktiv: false, tempo: 1 },
+  aufnahme: null,
+  aufnahmeHinweis: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -472,12 +475,68 @@ function zeigeVerbindung(meldung) {
   const { verbunden: an, neuerVersuch, port, fehler } = meldung;
   // Während des neuen Versuchs bleibt die Verbindung aus Sicht der Bedienung bestehen:
   // „Trennen“ beendet auch die Versuche.
-  verbunden = an || neuerVersuch;
+  const { aktiv: wiedergabe, tempo } = zustand.wiedergabe;
+  verbunden = an || neuerVersuch || wiedergabe;
   $("verbindung").classList.toggle("an", an);
   $("verbindung").classList.toggle("wartet", neuerVersuch);
-  $("verbindung-text").textContent = t(an ? "verbindung.an" : neuerVersuch ? "verbindung.wartet" : "verbindung.aus", { port });
+  $("verbindung").classList.toggle("wiedergabe", wiedergabe);
+  $("verbindung-text").textContent = wiedergabe
+    ? t("wiedergabe.laeuft", { tempo })
+    : t(an ? "verbindung.an" : neuerVersuch ? "verbindung.wartet" : "verbindung.aus", { port });
   $("verbinden").textContent = t(verbunden ? "verbindung.trennen" : "verbindung.verbinden");
   $("verbindung-fehler").textContent = fehler ? fehlerText(fehler) : "";
+}
+
+/* Aufnahme und Wiedergabe */
+async function aufnahmeUmschalten() {
+  try {
+    if (zustand.aufnahme) {
+      const pfad = await invoke("aufnahme_beenden");
+      zustand.aufnahme = null;
+      zustand.aufnahmeHinweis = pfad ? { schluessel: "aufnahme.gespeichert", pfad } : null;
+    } else {
+      const jetzt = new Date();
+      const zwei = (n) => String(n).padStart(2, "0");
+      const name = `CM2020_Rohdaten_${jetzt.getFullYear()}-${zwei(jetzt.getMonth() + 1)}-${zwei(jetzt.getDate())}_${zwei(jetzt.getHours())}-${zwei(jetzt.getMinutes())}-${zwei(jetzt.getSeconds())}`;
+      zustand.aufnahme = await invoke("aufnahme_starten", { name });
+      zustand.aufnahmeHinweis = { schluessel: "aufnahme.laeuft", pfad: zustand.aufnahme };
+    }
+  } catch (e) {
+    zustand.aufnahmeHinweis = { text: fehlerText(e) };
+  }
+  zeigeAufnahme();
+}
+
+async function wiedergabeStarten(datei) {
+  if (!datei) return;
+  try {
+    await invoke("wiedergabe_starten", { inhalt: await datei.text(), tempo: Number($("tempo").value) });
+  } catch (e) {
+    zustand.aufnahmeHinweis = { text: fehlerText(e) };
+    zeigeAufnahme();
+  }
+}
+
+/** Beginn und Ende einer Wiedergabe: Schächte leeren, Akkus und Ansicht neu laden. */
+async function wiedergabeGemeldet({ aktiv, tempo }) {
+  zustand.wiedergabe = { aktiv, tempo };
+  for (const s of schaechte) Object.assign(s, { satz: null, ts: 0, laufId: null, akkuId: null, verlauf: [] });
+  zustand.letzterEmpfang = 0;
+  zustand.lauf = null;
+  zustand.aufnahmeHinweis = aktiv ? { schluessel: "wiedergabe.status", tempo } : { schluessel: "wiedergabe.ende" };
+  zustand.akkus = await invoke("akkus");
+  schaechte.forEach(zeichneKarte);
+  zeichneFuss();
+  zeigeVerbindung(zustand.verbindung);
+  zeigeAufnahme();
+  zeigeAnsicht(zustand.ansicht);
+}
+
+function zeigeAufnahme() {
+  $("aufnahme").textContent = t(zustand.aufnahme ? "aufnahme.beenden" : "aufnahme.starten");
+  $("aufnahme").classList.toggle("primaer", Boolean(zustand.aufnahme));
+  const h = zustand.aufnahmeHinweis;
+  $("aufnahme-status").textContent = !h ? "" : h.text ?? t(h.schluessel, h);
 }
 
 function zeigeRohdaten() {
@@ -566,6 +625,7 @@ function waehleSprache(neu) {
   schaechte.forEach(zeichneKarte);
   zeichneFuss();
   zeigeVerbindung(zustand.verbindung);
+  zeigeAufnahme();
   zeigeAnsicht(zustand.ansicht);
 }
 
@@ -590,6 +650,12 @@ async function start() {
   $("meldungen-an").checked = meldungenAn();
   $("meldungen-an").addEventListener("change", (e) => localStorage.setItem("meldungen", e.target.checked ? "an" : "aus"));
   $("roh-leeren").addEventListener("click", () => { zustand.rohdaten = []; zeigeRohdaten(); });
+  $("aufnahme").addEventListener("click", aufnahmeUmschalten);
+  $("wiedergabe").addEventListener("click", () => $("wiedergabe-datei").click());
+  $("wiedergabe-datei").addEventListener("change", (e) => {
+    wiedergabeStarten(e.target.files[0]);
+    e.target.value = "";
+  });
   $("info-knopf").addEventListener("click", () => zeigeAnsicht(zustand.ansicht === "info" ? "live" : "info"));
   // Links öffnen im Standardbrowser, nicht im Programmfenster
   document.addEventListener("click", (e) => {
@@ -603,6 +669,7 @@ async function start() {
   await listen("datensatz", (e) => datensatzEmpfangen(e.payload));
   await listen("rohdaten", (e) => rohdatenEmpfangen(e.payload));
   await listen("verbindung", (e) => zeigeVerbindung(e.payload));
+  await listen("wiedergabe", (e) => wiedergabeGemeldet(e.payload));
   setInterval(zeichneFuss, 1000);
 
   zustand.akkus = await invoke("akkus");

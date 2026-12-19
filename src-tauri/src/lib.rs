@@ -1,5 +1,6 @@
 mod monitor;
 mod protokoll;
+mod rohdaten;
 mod speicher;
 
 use serde::Serialize;
@@ -106,6 +107,28 @@ fn lauf_exportieren(lauf_id: i64, englisch: bool, app: AppHandle, zustand: State
     Ok(pfad.display().to_string())
 }
 
+/// Beginnt eine Aufnahme der Rohdaten im Download-Ordner. `name` kommt von der Oberfläche
+/// (mit Ortszeit); alles außer Buchstaben, Ziffern, `-`, `_` und `.` wird ersetzt.
+#[tauri::command]
+fn aufnahme_starten(name: String, app: AppHandle, zustand: State<Zustand>) -> Ergebnis<String> {
+    let name: String = name.chars().map(|z| if z.is_ascii_alphanumeric() || "-_.".contains(z) { z } else { '_' }).collect();
+    let pfad = app.path().download_dir().map_err(fehler)?.join(format!("{name}.txt"));
+    zustand.aufnahme_starten(pfad.clone())?;
+    Ok(pfad.display().to_string())
+}
+
+#[tauri::command]
+fn aufnahme_beenden(zustand: State<Zustand>) -> Option<String> {
+    zustand.aufnahme_beenden().map(|p| p.display().to_string())
+}
+
+/// Spielt eine Aufnahme ab; `inhalt` ist der Text der Datei.
+#[tauri::command]
+fn wiedergabe_starten(inhalt: String, tempo: u32, app: AppHandle, zustand: State<Zustand>) -> Ergebnis<()> {
+    let bloecke = rohdaten::lesen(&inhalt)?;
+    zustand.wiedergabe(bloecke, tempo.clamp(1, 600), app)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -130,7 +153,10 @@ pub fn run() {
             letzter_lauf,
             lauf,
             messwerte,
-            lauf_exportieren
+            lauf_exportieren,
+            aufnahme_starten,
+            aufnahme_beenden,
+            wiedergabe_starten
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Start des Lademonitors");

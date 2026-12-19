@@ -1,5 +1,15 @@
 # Änderungen / Changelog
 
+## 0.2.5 (2026-12-19)
+
+- Rohdaten aufzeichnen: speichert den Datenstrom des Ladegeräts als Textdatei in den Download-Ordner (unter Einstellungen › Rohdaten)
+- Aufnahme abspielen: verhält sich wie das angeschlossene Gerät, wahlweise 1-, 10- oder 60-fach; Läufe aus einer Wiedergabe landen nicht im Akku-Archiv
+
+---
+
+- Record raw data: saves the charger's data stream as a text file to the Downloads folder (under Settings › Raw data)
+- Play a recording: behaves like the connected charger, at 1×, 10× or 60× speed; runs from a playback do not end up in the battery archive
+
 ## 0.2.4 (2026-12-19)
 
 - Deutsch und Englisch: Umschalter DE/EN unten rechts neben dem „i“, wie bei Cartarium; ohne Wahl gilt die Sprache des Systems
