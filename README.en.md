@@ -14,7 +14,7 @@
 over its serial port, shows all ten slots live, records charge and discharge curves and keeps an
 archive of your own batteries with their measured capacity. The manufacturer's software has not
 been available for years; the Lademonitor ("charge monitor") replaces it on Windows, later on the
-Mac too. The app itself is in German.
+Mac too.
 
 > The charger only sends data. As far as is known, programs cannot be started or changed from the
 > PC; the Lademonitor listens in and evaluates.
@@ -31,7 +31,7 @@ Mac too. The app itself is in German.
 - **Live:** all ten slots with program, phase, voltage, current, charged and discharged capacity,
   run time and a trend line
 - **Curves:** voltage and current of a run over time, discharge phases shaded, open-circuit
-  measuring points marked, export as CSV (semicolon and decimal comma, for German Excel)
+  measuring points marked, export as CSV (in English with commas and a decimal point)
 - **Runs:** the Lademonitor detects start and end by itself; every run is stored with all its
   measurements
 - **Batteries:** create batteries and assign them to a slot; table with rated capacity, last
@@ -39,6 +39,7 @@ Mac too. The app itself is in German.
 - **Settings:** choose the port, remember the connection, raw data monitor to check the link
 - **Notifications:** a Windows notification when a run is done or the charger reports an error
 - **Reconnect:** if the connection drops, the Lademonitor tries again by itself
+- **Language:** German and English, DE/EN switch at the bottom right
 - **Info:** the small "i" at the bottom right opens version, license and notes on use
 
 ## Connection

@@ -3,13 +3,7 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
-const PHASEN = {
-  leer: "Leer",
-  laden: "Laden",
-  entladen: "Entladen",
-  erhaltung: "Fertig · Erhaltung",
-  fertig: "Fertig",
-};
+const phaseText = (phase) => t(`phase.${phase}`);
 const VERLAUF_PUNKTE = 120;
 const ROH_ZEILEN = 300;
 
@@ -32,6 +26,7 @@ const zustand = {
   akkuGewaehlt: null,
   rohdaten: [],
   letzterEmpfang: 0,
+  verbindung: { verbunden: false, neuerVersuch: false, port: "", fehler: null },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -55,13 +50,14 @@ function svg(tag, attribute = {}, text) {
 }
 
 /* Formatierung */
-const zahl = (x, stellen = 0) => x.toLocaleString("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+const gebietsschema = () => (sprache === "en" ? "en-GB" : "de-DE");
+const zahl = (x, stellen = 0) => x.toLocaleString(gebietsschema(), { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 const volt = (mv) => zahl(mv / 1000, 3);
 const mah = (x) => (x > 0 ? `${zahl(x)} mAh` : "—");
 const strom = (ma) => `${ma > 0 ? "+" : ma < 0 ? "−" : ""}${zahl(Math.abs(ma))} mA`;
 const dauer = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h`;
-const datum = (ts) => new Date(ts * 1000).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
-const akkuName = (id) => zustand.akkus.find((a) => a.id === id)?.name ?? "kein Akku zugeordnet";
+const datum = (ts) => new Date(ts * 1000).toLocaleDateString(gebietsschema(), { day: "2-digit", month: "2-digit", year: "2-digit" });
+const akkuName = (id) => zustand.akkus.find((a) => a.id === id)?.name ?? t("akku.nichtZugeordnet");
 
 function zustandsKlasse(anteil) {
   if (anteil >= 0.8) return "zustand-gut";
@@ -89,26 +85,29 @@ function baueKarten() {
   schaechte.forEach((s, i) => {
     const teile = {
       programm: el("span", { class: "chip" }, "—"),
-      phase: el("div", { class: "phase phase-leer" }, "Leer"),
+      phase: el("div", { class: "phase phase-leer" }),
       spannung: el("span", {}, "—"),
       strom: el("div", { class: "strom" }, "—"),
       linie: svg("path", { fill: "none", "stroke-width": "2", "vector-effect": "non-scaling-stroke" }),
       geladen: el("b", {}, "—"),
       entladen: el("b", {}, "—"),
-      akku: el("span", {}, "kein Akku"),
+      akku: el("span"),
       zeit: el("span", { class: "mono" }, "—"),
+      schacht: el("span"),
+      geladenText: el("span"),
+      entladenText: el("span"),
     };
     const linie = svg("svg", { viewBox: "0 0 200 44", preserveAspectRatio: "none", "aria-hidden": "true" });
     linie.append(teile.linie);
     const karte = el(
       "button",
       { type: "button", class: "schacht", onclick: () => oeffneSchacht(i) },
-      el("div", { class: "oben" }, el("span", {}, "Schacht ", el("b", {}, s.nr)), teile.programm),
+      el("div", { class: "oben" }, el("span", {}, teile.schacht, " ", el("b", {}, s.nr)), teile.programm),
       teile.phase,
       el("div", { class: "spannung" }, teile.spannung, el("small", {}, " V")),
       teile.strom,
       linie,
-      el("div", { class: "kap" }, el("div", {}, "geladen", teile.geladen), el("div", {}, "entladen", teile.entladen)),
+      el("div", { class: "kap" }, el("div", {}, teile.geladenText, teile.geladen), el("div", {}, teile.entladenText, teile.entladen)),
       el("div", { class: "unten" }, teile.akku, teile.zeit),
     );
     s.karte = { wurzel: karte, ...teile };
@@ -123,13 +122,16 @@ function zeichneKarte(s) {
   const aktiv = phase !== "leer" || d?.akkuErkannt;
   k.programm.textContent = d?.programm ?? "—";
   k.phase.className = `phase phase-${phase}`;
-  k.phase.textContent = d?.fehler ? "Fehler" : PHASEN[phase];
+  k.schacht.textContent = t("schacht");
+  k.geladenText.textContent = t("geladen");
+  k.entladenText.textContent = t("entladen");
+  k.phase.textContent = d?.fehler ? t("phase.fehler") : phaseText(phase);
   k.wurzel.classList.toggle("fehlerhaft", Boolean(d?.fehler));
   k.spannung.textContent = aktiv ? volt(d.spannungMv) : "—";
   k.strom.textContent = aktiv ? strom(d.stromMa) : "—";
   k.geladen.textContent = d ? mah(d.geladenMah) : "—";
   k.entladen.textContent = d ? mah(d.entladenMah) : "—";
-  k.akku.textContent = aktiv ? akkuName(s.akkuId) : "kein Akku";
+  k.akku.textContent = aktiv ? akkuName(s.akkuId) : t("akku.keiner");
   k.zeit.textContent = aktiv ? dauer(d.laufzeitMin) : "—";
   k.linie.setAttribute("stroke", `var(--${phase === "erhaltung" ? "fertig" : phase === "leer" ? "aus" : phase})`);
   k.linie.setAttribute("d", minilinie(s.verlauf));
@@ -146,11 +148,9 @@ function minilinie(werte) {
 
 function zeichneFuss() {
   const belegt = schaechte.filter((s) => s.satz && (s.satz.phase !== "leer" || s.satz.akkuErkannt)).length;
-  $("fuss-belegt").textContent = zustand.letzterEmpfang ? `${belegt} von 10 Schächten belegt` : "";
-  if (zustand.letzterEmpfang) {
-    const sek = Math.max(0, Math.round(Date.now() / 1000 - zustand.letzterEmpfang));
-    $("fuss-letzter").textContent = `Letzter Datensatz vor ${sek} s`;
-  }
+  $("fuss-belegt").textContent = zustand.letzterEmpfang ? t("fuss.belegt", { n: belegt }) : "";
+  const sek = Math.max(0, Math.round(Date.now() / 1000 - zustand.letzterEmpfang));
+  $("fuss-letzter").textContent = zustand.letzterEmpfang ? t("fuss.letzter", { sek }) : t("fuss.leer");
 }
 
 function oeffneSchacht(i) {
@@ -169,7 +169,7 @@ function baueSchachtListe() {
         "button",
         { type: "button", "aria-pressed": String(i === zustand.schacht), onclick: () => oeffneSchacht(i) },
         el("span", { class: "nr" }, s.nr),
-        el("span", { class: `phase phase-${phase}` }, PHASEN[phase]),
+        el("span", { class: `phase phase-${phase}` }, phaseText(phase)),
       );
     }),
   );
@@ -190,12 +190,12 @@ function zeichneKurven() {
   const s = schaechte[zustand.schacht];
   const lauf = zustand.lauf;
   const live = lauf && lauf.id === s.laufId;
-  $("kurven-titel").textContent = `Schacht ${s.nr}${lauf?.programm ? ` · ${lauf.programm}` : ""}`;
+  $("kurven-titel").textContent = `${t("schacht.nr", { nr: s.nr })}${lauf?.programm ? ` · ${lauf.programm}` : ""}`;
   $("kurven-unter").textContent = !lauf
     ? ""
     : live
-      ? `läuft · ${PHASEN[s.satz.phase]} · seit ${dauer(s.satz.laufzeitMin)}`
-      : `Lauf vom ${datum(lauf.start)}${lauf.ende ? "" : " · nicht abgeschlossen"}`;
+      ? t("kurven.laeuft", { phase: phaseText(s.satz.phase), dauer: dauer(s.satz.laufzeitMin) })
+      : t("kurven.laufVom", { datum: datum(lauf.start) }) + (lauf.ende ? "" : t("kurven.offen"));
 
   const leer = zustand.werte.length < 2;
   $("kurven-leer").hidden = !leer;
@@ -278,12 +278,12 @@ function zeichneMesswerte(d) {
   const w = zustand.werte.at(-1);
   const leerlauf = [...zustand.werte].reverse().find((m) => m.messpunkt && m.phase === "laden");
   const eintraege = [
-    ["Spannung", d ? `${volt(d.spannungMv)} V` : w ? `${volt(w.spannungMv)} V` : "—"],
-    ["Strom", d ? strom(d.stromMa) : w ? strom(w.stromMa) : "—"],
-    ["geladen", mah(d?.geladenMah ?? zustand.lauf?.geladenMah ?? w?.geladenMah ?? 0)],
-    ["entladen", mah(d?.entladenMah ?? zustand.lauf?.entladenMah ?? w?.entladenMah ?? 0)],
-    ["Leerlauf", leerlauf ? `${volt(leerlauf.spannungMv)} V` : "—"],
-    ["Laufzeit", d ? dauer(d.laufzeitMin) : w ? dauer(Math.round((w.ts - zustand.werte[0].ts) / 60)) : "—"],
+    [t("kurven.spannung"), d ? `${volt(d.spannungMv)} V` : w ? `${volt(w.spannungMv)} V` : "—"],
+    [t("kurven.strom"), d ? strom(d.stromMa) : w ? strom(w.stromMa) : "—"],
+    [t("geladen"), mah(d?.geladenMah ?? zustand.lauf?.geladenMah ?? w?.geladenMah ?? 0)],
+    [t("entladen"), mah(d?.entladenMah ?? zustand.lauf?.entladenMah ?? w?.entladenMah ?? 0)],
+    [t("kurven.leerlauf"), leerlauf ? `${volt(leerlauf.spannungMv)} V` : "—"],
+    [t("kurven.laufzeit"), d ? dauer(d.laufzeitMin) : w ? dauer(Math.round((w.ts - zustand.werte[0].ts) / 60)) : "—"],
   ];
   $("kurven-werte").replaceChildren(...eintraege.map(([name, wert]) => el("div", {}, el("dt", {}, name), el("dd", {}, wert))));
 }
@@ -293,14 +293,17 @@ function zeichneAkkuAuswahl() {
   const aktuell = zustand.lauf?.akkuId ?? s.akkuId ?? null;
   const auswahl = $("akku-auswahl");
   auswahl.replaceChildren(
-    el("option", { value: "" }, "kein Akku"),
+    el("option", { value: "" }, t("akku.keiner")),
     ...zustand.akkus.map((a) => el("option", { value: String(a.id) }, `${a.name}${a.typ ? ` · ${a.typ}` : ""}`)),
   );
   auswahl.value = aktuell ? String(aktuell) : "";
   const akku = zustand.akkus.find((a) => a.id === aktuell);
-  $("akku-info").textContent = !akku
-    ? zustand.akkus.length ? "" : "Lege unter „Akkus“ zuerst einen Akku an."
-    : `${zahl(akku.nennMah)} mAh Nenn · zuletzt gemessen: ${akku.gemessenMah ? `${zahl(akku.gemessenMah)} mAh (${Math.round((akku.gemessenMah / akku.nennMah) * 100)} %)` : "noch nicht"}`;
+  const gemessen = akku?.gemessenMah
+    ? t("kurven.gemessenWert", { mah: zahl(akku.gemessenMah), prozent: Math.round((akku.gemessenMah / akku.nennMah) * 100) })
+    : t("kurven.nochNicht");
+  $("akku-info").textContent = akku
+    ? t("kurven.akkuInfo", { nenn: zahl(akku.nennMah), gemessen })
+    : zustand.akkus.length ? "" : t("kurven.ersterAkku");
   $("csv-export").disabled = !zustand.lauf;
 }
 
@@ -315,10 +318,10 @@ async function akkuZuordnen() {
 
 async function exportieren() {
   try {
-    const pfad = await invoke("lauf_exportieren", { laufId: zustand.lauf.id });
-    $("export-hinweis").textContent = `Gespeichert: ${pfad}`;
+    const pfad = await invoke("lauf_exportieren", { laufId: zustand.lauf.id, englisch: sprache === "en" });
+    $("export-hinweis").textContent = t("kurven.gespeichert", { pfad });
   } catch (e) {
-    $("export-hinweis").textContent = `Export fehlgeschlagen: ${e}`;
+    $("export-hinweis").textContent = t("kurven.exportFehler", { fehler: fehlerText(e) });
   }
 }
 
@@ -328,8 +331,8 @@ async function ladeAkkus() {
   const zeilen = zustand.akkus.map((a) => {
     const anteil = a.gemessenMah ? a.gemessenMah / a.nennMah : null;
     const zustandZelle = anteil === null
-      ? el("span", { class: "leise" }, "noch nicht gemessen")
-      : el("span", { class: zustandsKlasse(anteil) }, `${Math.round(anteil * 100)} %${anteil < 0.6 ? " · austauschen" : ""}`);
+      ? el("span", { class: "leise" }, t("akkus.nichtGemessen"))
+      : el("span", { class: zustandsKlasse(anteil) }, `${Math.round(anteil * 100)} %${anteil < 0.6 ? t("akkus.austauschen") : ""}`);
     const zeile = el(
       "tr",
       { "aria-selected": String(a.id === zustand.akkuGewaehlt), onclick: () => waehleAkku(a.id) },
@@ -344,7 +347,7 @@ async function ladeAkkus() {
     return zeile;
   });
   $("akku-tabelle").replaceChildren(...zeilen);
-  $("akku-anzahl").textContent = zustand.akkus.length === 1 ? "1 Akku" : `${zustand.akkus.length} Akkus`;
+  $("akku-anzahl").textContent = zustand.akkus.length === 1 ? t("akkus.anzahl.1") : t("akkus.anzahl", { n: zustand.akkus.length });
   if (!zustand.akkus.some((a) => a.id === zustand.akkuGewaehlt)) zustand.akkuGewaehlt = null;
   await zeichneAkkuDetail();
 }
@@ -374,24 +377,24 @@ async function zeichneAkkuDetail() {
         el(
           "button",
           { type: "button", onclick: () => zeigeLauf(l) },
-          el("span", {}, `${datum(l.start)} · ${l.programm ?? "?"} · Schacht ${schaechte[l.schacht - 1].nr}`),
-          el("span", { class: "mono" }, l.ende ? mah(l.entladenMah || l.geladenMah) : "läuft"),
+          el("span", {}, t("akkus.lauf", { datum: datum(l.start), programm: l.programm ?? "?", nr: schaechte[l.schacht - 1].nr })),
+          el("span", { class: "mono" }, l.ende ? mah(l.entladenMah || l.geladenMah) : t("akkus.laeuft")),
         ),
       ),
     ),
   );
-  if (!laeufe.length) $("detail-laeufe").append(el("li", { class: "leise" }, "Noch keine Läufe."));
+  if (!laeufe.length) $("detail-laeufe").append(el("li", { class: "leise" }, t("akkus.keineLaeufe")));
 }
 
 function zeichneKapazitaet(messungen, nenn) {
   const ziel = $("diagramm-kapazitaet");
   if (messungen.length < 2) {
-    ziel.replaceChildren(svg("text", { x: 150, y: 80, "text-anchor": "middle", class: "achse" }, "Ab zwei Messungen sichtbar"));
+    ziel.replaceChildren(svg("text", { x: 150, y: 80, "text-anchor": "middle", class: "achse" }, t("akkus.abZwei")));
     return;
   }
   const werte = messungen.map((l) => ({ ts: l.ende, phase: "", kap: l.entladenMah }));
   zeichneVerlauf(ziel, werte, { wert: (m) => m.kap, farbe: "var(--laden)", beschriftung: (v) => zahl(v), punkte: () => true });
-  ziel.setAttribute("aria-label", `Kapazitätsverlauf, Nennkapazität ${zahl(nenn)} mAh`);
+  ziel.setAttribute("aria-label", t("akkus.kapazitaetsverlauf", { nenn: zahl(nenn) }));
 }
 
 function zeigeLauf(lauf) {
@@ -418,13 +421,13 @@ async function akkuAnlegen(ereignis) {
     $("akku-dialog").close();
     await ladeAkkus();
   } catch (e) {
-    $("akku-fehler").textContent = String(e);
+    $("akku-fehler").textContent = fehlerText(e);
   }
 }
 
 async function akkuLoeschen() {
   const akku = zustand.akkus.find((a) => a.id === zustand.akkuGewaehlt);
-  if (!akku || !confirm(`„${akku.name}“ löschen? Die Läufe bleiben erhalten, verlieren aber die Zuordnung.`)) return;
+  if (!akku || !confirm(t("akkus.loeschenFrage", { name: akku.name }))) return;
   await invoke("akku_loeschen", { id: akku.id });
   zustand.akkuGewaehlt = null;
   await ladeAkkus();
@@ -438,11 +441,11 @@ async function ladePorts() {
     auswahl.replaceChildren(
       ...ports.map((p) => el("option", { value: p.name }, p.beschreibung ? `${p.name} · ${p.beschreibung}` : p.name)),
     );
-    if (!ports.length) auswahl.append(el("option", { value: "" }, "keine Schnittstelle gefunden"));
+    if (!ports.length) auswahl.append(el("option", { value: "" }, t("einst.keine")));
     const gemerkt = localStorage.getItem("port");
     if (gemerkt && ports.some((p) => p.name === gemerkt)) auswahl.value = gemerkt;
   } catch (e) {
-    $("verbindung-fehler").textContent = String(e);
+    $("verbindung-fehler").textContent = fehlerText(e);
   }
 }
 
@@ -460,23 +463,21 @@ async function verbindenUmschalten() {
     await invoke("verbinden", { port });
     localStorage.setItem("port", port);
   } catch (e) {
-    $("verbindung-fehler").textContent = String(e);
+    $("verbindung-fehler").textContent = fehlerText(e);
   }
 }
 
-function zeigeVerbindung({ verbunden: an, neuerVersuch, port, fehler }) {
+function zeigeVerbindung(meldung) {
+  zustand.verbindung = meldung;
+  const { verbunden: an, neuerVersuch, port, fehler } = meldung;
   // Während des neuen Versuchs bleibt die Verbindung aus Sicht der Bedienung bestehen:
   // „Trennen“ beendet auch die Versuche.
   verbunden = an || neuerVersuch;
   $("verbindung").classList.toggle("an", an);
   $("verbindung").classList.toggle("wartet", neuerVersuch);
-  $("verbindung-text").textContent = an
-    ? `${port} · 9600 Baud · verbunden`
-    : neuerVersuch
-      ? `${port} · getrennt · neuer Versuch …`
-      : "nicht verbunden";
-  $("verbinden").textContent = verbunden ? "Trennen" : "Verbinden";
-  $("verbindung-fehler").textContent = fehler ?? "";
+  $("verbindung-text").textContent = t(an ? "verbindung.an" : neuerVersuch ? "verbindung.wartet" : "verbindung.aus", { port });
+  $("verbinden").textContent = t(verbunden ? "verbindung.trennen" : "verbindung.verbinden");
+  $("verbindung-fehler").textContent = fehler ? fehlerText(fehler) : "";
 }
 
 function zeigeRohdaten() {
@@ -501,9 +502,9 @@ function meldeWechsel(s, vorher, d) {
   if (!vorher) return;
   const wer = s.akkuId ? akkuName(s.akkuId) : d.programm ?? "";
   if (["laden", "entladen"].includes(vorher.phase) && ["fertig", "erhaltung"].includes(d.phase)) {
-    melden(`Schacht ${s.nr} fertig`, `${wer} · geladen ${mah(d.geladenMah)} · entladen ${mah(d.entladenMah)}`);
+    melden(t("meldung.fertig", { nr: s.nr }), t("meldung.fertigText", { wer, geladen: mah(d.geladenMah), entladen: mah(d.entladenMah) }));
   }
-  if (d.fehler && !vorher.fehler) melden(`Schacht ${s.nr}: Fehler`, `${wer} · Das Ladegerät meldet einen Fehler.`);
+  if (d.fehler && !vorher.fehler) melden(t("meldung.fehler", { nr: s.nr }), t("meldung.fehlerText", { wer }));
 }
 
 /* Ereignisse vom Gerät */
@@ -548,16 +549,33 @@ function datensatzEmpfangen({ datensatz, ts, laufId, akkuId }) {
 }
 
 function rohdatenEmpfangen(hex) {
-  const zeit = new Date().toLocaleTimeString("de-DE");
+  const zeit = new Date().toLocaleTimeString(gebietsschema());
   zustand.rohdaten.push(`${zeit}  ${hex}`);
   if (zustand.rohdaten.length > ROH_ZEILEN) zustand.rohdaten.shift();
   if (zustand.ansicht === "einstellungen") zeigeRohdaten();
 }
 
+/* Sprache */
+function waehleSprache(neu) {
+  sprache = neu;
+  localStorage.setItem("sprache", neu);
+  for (const knopf of document.querySelectorAll(".sprachen button")) {
+    knopf.setAttribute("aria-pressed", String(knopf.dataset.sprache === neu));
+  }
+  setzeTexte();
+  schaechte.forEach(zeichneKarte);
+  zeichneFuss();
+  zeigeVerbindung(zustand.verbindung);
+  zeigeAnsicht(zustand.ansicht);
+}
+
 /* Start */
 async function start() {
   baueKarten();
-  schaechte.forEach(zeichneKarte);
+  waehleSprache(localStorage.getItem("sprache") ?? (navigator.language.toLowerCase().startsWith("de") ? "de" : "en"));
+  for (const knopf of document.querySelectorAll(".sprachen button")) {
+    knopf.addEventListener("click", () => waehleSprache(knopf.dataset.sprache));
+  }
   for (const knopf of document.querySelectorAll(".reiter button")) {
     knopf.addEventListener("click", () => zeigeAnsicht(knopf.dataset.ansicht));
   }

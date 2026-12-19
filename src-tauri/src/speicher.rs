@@ -219,22 +219,44 @@ impl Speicher {
         zeilen.collect()
     }
 
-    /// Der Lauf als CSV mit Semikolon und Dezimalkomma (für Excel auf Deutsch).
-    pub fn lauf_csv(&self, lauf: i64) -> Result<String> {
-        let mut csv = String::from("Zeit (Unix);Phase;Spannung (V);Strom (mA);geladen (mAh);entladen (mAh);Messpunkt\n");
+    /// Der Lauf als CSV: deutsch mit Semikolon und Dezimalkomma (Excel auf Deutsch),
+    /// englisch mit Komma und Dezimalpunkt.
+    pub fn lauf_csv(&self, lauf: i64, englisch: bool) -> Result<String> {
+        let (kopf, trenner, ja, nein) = if englisch {
+            ("Time (Unix),Phase,Voltage (V),Current (mA),Charged (mAh),Discharged (mAh),Measuring point\n", ",", "yes", "no")
+        } else {
+            ("Zeit (Unix);Phase;Spannung (V);Strom (mA);geladen (mAh);entladen (mAh);Messpunkt\n", ";", "ja", "nein")
+        };
+        let zahl = |x: f64, stellen: usize| {
+            let text = format!("{x:.stellen$}");
+            if englisch { text } else { text.replace('.', ",") }
+        };
+        let mut csv = String::from(kopf);
         for m in self.messwerte(lauf)? {
-            let zeile = format!(
-                "{};{};{:.3};{};{:.2};{:.2};{}\n",
-                m.ts,
-                m.phase,
-                m.spannung_mv as f64 / 1000.0,
-                m.strom_ma,
-                m.geladen_mah,
-                m.entladen_mah,
-                if m.messpunkt { "ja" } else { "nein" }
-            );
-            csv.push_str(&zeile.replace('.', ","));
+            let phase = if englisch { phase_englisch(&m.phase) } else { m.phase.as_str() };
+            let felder = [
+                m.ts.to_string(),
+                phase.to_owned(),
+                zahl(m.spannung_mv as f64 / 1000.0, 3),
+                m.strom_ma.to_string(),
+                zahl(m.geladen_mah, 2),
+                zahl(m.entladen_mah, 2),
+                (if m.messpunkt { ja } else { nein }).to_owned(),
+            ];
+            csv.push_str(&felder.join(trenner));
+            csv.push('\n');
         }
         Ok(csv)
+    }
+}
+
+fn phase_englisch(phase: &str) -> &str {
+    match phase {
+        "laden" => "charging",
+        "entladen" => "discharging",
+        "erhaltung" => "trickle",
+        "fertig" => "done",
+        "leer" => "empty",
+        andere => andere,
     }
 }

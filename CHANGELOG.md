@@ -1,5 +1,15 @@
 # Änderungen / Changelog
 
+## 0.2.4 (2026-12-19)
+
+- Deutsch und Englisch: Umschalter DE/EN unten rechts neben dem „i“, wie bei Cartarium; ohne Wahl gilt die Sprache des Systems
+- Alle Texte, Meldungen, Zahlen- und Datumsformate wechseln mit; der CSV-Export auf Englisch nutzt Komma und Dezimalpunkt
+
+---
+
+- German and English: DE/EN switch at the bottom right next to the “i”, as in Cartarium; without a choice the system language applies
+- All texts, notifications, number and date formats follow; the English CSV export uses commas and a decimal point
+
 ## 0.2.3 (2026-12-19)
 
 - Meldung bei Ladeende: Windows-Benachrichtigung, wenn ein Lauf fertig ist (mit Akku, geladener und entladener Kapazität) oder das Ladegerät einen Fehler meldet

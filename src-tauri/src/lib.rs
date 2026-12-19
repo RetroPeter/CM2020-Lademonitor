@@ -56,7 +56,7 @@ fn akkus(zustand: State<Zustand>) -> Ergebnis<Vec<Akku>> {
 fn akku_anlegen(name: String, typ: String, nenn_mah: i64, zustand: State<Zustand>) -> Ergebnis<i64> {
     let name = name.trim();
     if name.is_empty() || nenn_mah <= 0 {
-        return Err("Name und Nennkapazität sind Pflicht.".into());
+        return Err("pflicht".into());
     }
     let monitor = zustand.monitor.lock().unwrap();
     monitor.speicher.akku_anlegen(name, typ.trim(), nenn_mah, jetzt()).map_err(fehler)
@@ -70,7 +70,7 @@ fn akku_loeschen(id: i64, zustand: State<Zustand>) -> Ergebnis<()> {
 #[tauri::command]
 fn akku_zuordnen(schacht: u8, akku_id: Option<i64>, zustand: State<Zustand>) -> Ergebnis<()> {
     if !(1..=protokoll::SCHACHT_ANZAHL as u8).contains(&schacht) {
-        return Err(format!("Schacht {schacht} gibt es nicht."));
+        return Err(format!("schacht|{schacht}"));
     }
     zustand.monitor.lock().unwrap().akku_zuordnen(schacht, akku_id).map_err(fehler)
 }
@@ -96,10 +96,12 @@ fn messwerte(lauf_id: i64, zustand: State<Zustand>) -> Ergebnis<Vec<Messwert>> {
 }
 
 /// Schreibt den Lauf als CSV in den Download-Ordner und gibt den Pfad zurück.
+/// Deutsch mit Semikolon und Dezimalkomma, Englisch mit Komma und Dezimalpunkt.
 #[tauri::command]
-fn lauf_exportieren(lauf_id: i64, app: AppHandle, zustand: State<Zustand>) -> Ergebnis<String> {
-    let csv = zustand.monitor.lock().unwrap().speicher.lauf_csv(lauf_id).map_err(fehler)?;
-    let pfad = app.path().download_dir().map_err(fehler)?.join(format!("CM2020_Lauf_{lauf_id}.csv"));
+fn lauf_exportieren(lauf_id: i64, englisch: bool, app: AppHandle, zustand: State<Zustand>) -> Ergebnis<String> {
+    let csv = zustand.monitor.lock().unwrap().speicher.lauf_csv(lauf_id, englisch).map_err(fehler)?;
+    let name = if englisch { format!("CM2020_Run_{lauf_id}.csv") } else { format!("CM2020_Lauf_{lauf_id}.csv") };
+    let pfad = app.path().download_dir().map_err(fehler)?.join(name);
     std::fs::write(&pfad, csv).map_err(fehler)?;
     Ok(pfad.display().to_string())
 }

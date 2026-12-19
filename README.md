@@ -30,7 +30,7 @@ gibt es seit Jahren nicht mehr; der Lademonitor ersetzt sie für Windows, späte
 - **Live:** alle zehn Schächte mit Programm, Phase, Spannung, Strom, geladener und entladener
   Kapazität, Laufzeit und Verlaufslinie
 - **Kurven:** Spannung und Strom eines Laufs über die Zeit, Entladephasen hinterlegt,
-  Leerlauf-Messpunkte markiert, Export als CSV (Semikolon und Dezimalkomma, für Excel auf Deutsch)
+  Leerlauf-Messpunkte markiert, Export als CSV (auf Deutsch mit Semikolon und Dezimalkomma)
 - **Läufe:** Start und Ende erkennt der Lademonitor selbst; jeder Lauf wird mit allen Messwerten
   gespeichert
 - **Akkus:** Akkus anlegen und einem Schacht zuordnen; Tabelle mit Nennkapazität, zuletzt
@@ -39,6 +39,7 @@ gibt es seit Jahren nicht mehr; der Lademonitor ersetzt sie für Windows, späte
   Verbindung
 - **Meldungen:** Windows-Benachrichtigung, wenn ein Lauf fertig ist oder das Ladegerät einen Fehler meldet
 - **Neu verbinden:** bricht die Verbindung ab, versucht der Lademonitor es von selbst wieder
+- **Sprache:** Deutsch und Englisch, Umschalter DE/EN unten rechts
 - **Info:** das kleine „i“ unten rechts öffnet Version, Lizenz und Nutzungshinweise
 
 ## Verbindung

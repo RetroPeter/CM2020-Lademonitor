@@ -1,6 +1,6 @@
 [package]
 name = "cm2020-lademonitor"
-version = "0.2.3"
+version = "0.2.4"
 description = "Auswertung für das Ladegerät Charge Manager 2020"
 authors = ["Peter Schäfer (RetroPeter)"]
 license = "AGPL-3.0-or-later"

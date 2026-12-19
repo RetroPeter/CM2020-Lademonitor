@@ -83,6 +83,7 @@ impl Monitor {
     }
 }
 
+/// Fehler gehen als `kennung|wert|…` an die Oberfläche, die sie übersetzt (texte.js, „fehler.*“).
 pub struct Zustand {
     pub monitor: Mutex<Monitor>,
     leser: Mutex<Option<(Arc<AtomicBool>, JoinHandle<()>)>>,
@@ -134,9 +135,11 @@ fn oeffnen(port: &str) -> Result<Box<dyn serialport::SerialPort>, String> {
         .flow_control(FlowControl::None)
         .timeout(Duration::from_millis(500))
         .open()
-        .map_err(|e| format!("{port} lässt sich nicht öffnen: {e}"))?;
+        .map_err(|e| format!("port_oeffnen|{port}|{e}"))?;
     // Das Gerät erwartet DTR, sonst sendet es nicht.
-    verbindung.write_data_terminal_ready(true).map_err(|e| e.to_string())?;
+    verbindung
+        .write_data_terminal_ready(true)
+        .map_err(|e| format!("port_oeffnen|{port}|{e}"))?;
     Ok(verbindung)
 }
 
@@ -179,7 +182,7 @@ fn warten(stopp: &AtomicBool, dauer: Duration) -> bool {
     stopp.load(Ordering::Relaxed)
 }
 
-/// Liest Datensätze, bis getrennt wird (`None`) oder die Verbindung abbricht (Fehlertext).
+/// Liest Datensätze, bis getrennt wird (`None`) oder die Verbindung abbricht (Fehler).
 fn lesen(verbindung: &mut dyn serialport::SerialPort, stopp: &AtomicBool, app: &AppHandle) -> Option<String> {
     let mut sync = Synchronisierer::default();
     let mut puffer = [0u8; 256];
@@ -187,7 +190,7 @@ fn lesen(verbindung: &mut dyn serialport::SerialPort, stopp: &AtomicBool, app: &
         let n = match verbindung.read(&mut puffer) {
             Ok(n) => n,
             Err(e) if e.kind() == ErrorKind::TimedOut => continue,
-            Err(e) => return Some(format!("Verbindung abgebrochen: {e}")),
+            Err(e) => return Some(format!("abgebrochen|{e}")),
         };
         verarbeiten_roh(app, &mut sync, &puffer[..n]);
     }

@@ -148,8 +148,14 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 .dialog-form { display: flex; flex-direction: column; gap: 14px; }
 .dialog-form .knopfreihe { justify-content: flex-end; }
 
+/* Sprache (wie der DE/EN-Umschalter von Cartarium) */
+.sprachen { margin-left: auto; display: flex; padding: 2px; border: 1px solid var(--linie-stark); border-radius: 999px; }
+.sprachen button { border: 0; background: none; color: var(--leise); font: 600 11px/1 var(--mono); padding: 5px 9px; border-radius: 999px; cursor: pointer; }
+.sprachen button:hover { color: var(--text); }
+.sprachen button[aria-pressed="true"] { background: var(--laden); color: var(--grund); }
+
 /* Info */
-.info-knopf { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linie-stark); background: none; color: var(--leise); font: 600 13px/1 var(--mono); cursor: pointer; }
+.info-knopf { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linie-stark); background: none; color: var(--leise); font: 600 13px/1 var(--mono); cursor: pointer; }
 .info-knopf:hover, .info-knopf[aria-pressed="true"] { color: var(--text); border-color: var(--leise); }
 #info { height: auto; }
 .info { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
