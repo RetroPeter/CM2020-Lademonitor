@@ -1,5 +1,15 @@
 # Änderungen / Changelog
 
+## 0.2.3 (2026-12-19)
+
+- Meldung bei Ladeende: Windows-Benachrichtigung, wenn ein Lauf fertig ist (mit Akku, geladener und entladener Kapazität) oder das Ladegerät einen Fehler meldet
+- Abschaltbar unter Einstellungen; erscheint mit Name und Symbol in der installierten Fassung
+
+---
+
+- Notification when charging ends: a Windows notification when a run is done (with battery, charged and discharged capacity) or the charger reports an error
+- Can be switched off under Einstellungen; shows name and icon in the installed version
+
 ## 0.2.2 (2026-12-19)
 
 - Automatisch neu verbinden: Bricht die Verbindung ab (Adapter gezogen, Ruhezustand), versucht der Lademonitor es alle 3 Sekunden erneut; laufende Läufe gehen danach weiter

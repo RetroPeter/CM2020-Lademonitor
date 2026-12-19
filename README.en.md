@@ -37,6 +37,8 @@ Mac too. The app itself is in German.
 - **Batteries:** create batteries and assign them to a slot; table with rated capacity, last
   measured capacity and health in percent, capacity history and runs per battery
 - **Settings:** choose the port, remember the connection, raw data monitor to check the link
+- **Notifications:** a Windows notification when a run is done or the charger reports an error
+- **Reconnect:** if the connection drops, the Lademonitor tries again by itself
 - **Info:** the small "i" at the bottom right opens version, license and notes on use
 
 ## Connection

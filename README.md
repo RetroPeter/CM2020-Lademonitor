@@ -37,6 +37,8 @@ gibt es seit Jahren nicht mehr; der Lademonitor ersetzt sie für Windows, späte
   gemessener Kapazität und Zustand in Prozent, Kapazitätsverlauf und Läufe je Akku
 - **Einstellungen:** Schnittstelle wählen, Verbindung merken, Rohdaten-Monitor zum Prüfen der
   Verbindung
+- **Meldungen:** Windows-Benachrichtigung, wenn ein Lauf fertig ist oder das Ladegerät einen Fehler meldet
+- **Neu verbinden:** bricht die Verbindung ab, versucht der Lademonitor es von selbst wieder
 - **Info:** das kleine „i“ unten rechts öffnet Version, Lizenz und Nutzungshinweise
 
 ## Verbindung

@@ -486,9 +486,30 @@ function zeigeRohdaten() {
   if (unten) pre.scrollTop = pre.scrollHeight;
 }
 
+/* Meldungen */
+const meldungenAn = () => localStorage.getItem("meldungen") !== "aus";
+
+async function melden(titel, text) {
+  if (!meldungenAn()) return;
+  const { isPermissionGranted, requestPermission, sendNotification } = window.__TAURI__.notification;
+  if (!(await isPermissionGranted()) && (await requestPermission()) !== "granted") return;
+  sendNotification({ title: titel, body: text });
+}
+
+/** Meldet das Ende eines Laufs und neue Gerätefehler, nicht den Zustand beim Programmstart. */
+function meldeWechsel(s, vorher, d) {
+  if (!vorher) return;
+  const wer = s.akkuId ? akkuName(s.akkuId) : d.programm ?? "";
+  if (["laden", "entladen"].includes(vorher.phase) && ["fertig", "erhaltung"].includes(d.phase)) {
+    melden(`Schacht ${s.nr} fertig`, `${wer} · geladen ${mah(d.geladenMah)} · entladen ${mah(d.entladenMah)}`);
+  }
+  if (d.fehler && !vorher.fehler) melden(`Schacht ${s.nr}: Fehler`, `${wer} · Das Ladegerät meldet einen Fehler.`);
+}
+
 /* Ereignisse vom Gerät */
 function datensatzEmpfangen({ datensatz, ts, laufId, akkuId }) {
   const s = schaechte[datensatz.schacht - 1];
+  const vorher = s.satz;
   s.satz = datensatz;
   s.ts = ts;
   s.laufId = laufId;
@@ -498,6 +519,7 @@ function datensatzEmpfangen({ datensatz, ts, laufId, akkuId }) {
     if (s.verlauf.length > VERLAUF_PUNKTE) s.verlauf.shift();
   }
   zustand.letzterEmpfang = ts;
+  meldeWechsel(s, vorher, datensatz);
   zeichneKarte(s);
   zeichneFuss();
 
@@ -547,6 +569,8 @@ async function start() {
   $("akku-loeschen").addEventListener("click", akkuLoeschen);
   $("ports-neu").addEventListener("click", ladePorts);
   $("verbinden").addEventListener("click", verbindenUmschalten);
+  $("meldungen-an").checked = meldungenAn();
+  $("meldungen-an").addEventListener("change", (e) => localStorage.setItem("meldungen", e.target.checked ? "an" : "aus"));
   $("roh-leeren").addEventListener("click", () => { zustand.rohdaten = []; zeigeRohdaten(); });
   $("info-knopf").addEventListener("click", () => zeigeAnsicht(zustand.ansicht === "info" ? "live" : "info"));
   // Links öffnen im Standardbrowser, nicht im Programmfenster

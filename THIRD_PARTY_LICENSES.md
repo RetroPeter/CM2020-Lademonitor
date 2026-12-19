@@ -17,6 +17,7 @@ package on [crates.io](https://crates.io).
 | [serialport](https://github.com/serialport/serialport-rs) | serielle Schnittstelle | MPL-2.0 |
 | [rusqlite](https://github.com/rusqlite/rusqlite), libsqlite3-sys | Datenbank-Anbindung | MIT |
 | [SQLite](https://sqlite.org) | Datenbank | Public Domain |
+| [tauri-plugin-notification](https://github.com/tauri-apps/plugins-workspace) | Benachrichtigungen | MIT oder Apache-2.0 |
 | [serde](https://serde.rs), serde_json | Datenaustausch | MIT oder Apache-2.0 |
 | [IBM Plex Sans / Mono](https://github.com/IBM/plex) | Schriften | SIL Open Font License 1.1 (`src/fonts/OFL.txt`) |
 
