@@ -1,5 +1,15 @@
 # Änderungen / Changelog
 
+## 0.2.2 (2026-12-19)
+
+- Automatisch neu verbinden: Bricht die Verbindung ab (Adapter gezogen, Ruhezustand), versucht der Lademonitor es alle 3 Sekunden erneut; laufende Läufe gehen danach weiter
+- Anzeige oben rechts: „getrennt · neuer Versuch …“ mit gelbem Punkt; „Trennen“ beendet auch die Versuche
+
+---
+
+- Automatic reconnect: if the connection drops (adapter unplugged, sleep), the Lademonitor tries again every 3 seconds; running runs continue afterwards
+- Shown at the top right: “getrennt · neuer Versuch …” with a yellow dot; “Trennen” also stops the retries
+
 ## 0.2.1 (2026-12-19)
 
 - README: Logo mit dunklem Kasten, damit es im hellen und dunklen GitHub-Design gleich gut lesbar ist

@@ -95,21 +95,11 @@ impl Zustand {
 
     pub fn verbinden(&self, port: &str, app: AppHandle) -> Result<(), String> {
         self.trennen();
-        let mut verbindung = serialport::new(port, BAUDRATE)
-            .data_bits(DataBits::Eight)
-            .parity(Parity::None)
-            .stop_bits(StopBits::One)
-            .flow_control(FlowControl::None)
-            .timeout(Duration::from_millis(500))
-            .open()
-            .map_err(|e| format!("{port} lässt sich nicht öffnen: {e}"))?;
-        // Das Gerät erwartet DTR, sonst sendet es nicht.
-        verbindung.write_data_terminal_ready(true).map_err(|e| e.to_string())?;
-
+        let verbindung = oeffnen(port)?;
         let stopp = Arc::new(AtomicBool::new(false));
         let signal = stopp.clone();
         let name = port.to_owned();
-        let faden = thread::spawn(move || lesen(verbindung, signal, app, name));
+        let faden = thread::spawn(move || betreiben(verbindung, signal, app, name));
         *self.leser.lock().unwrap() = Some((stopp, faden));
         Ok(())
     }
@@ -127,44 +117,100 @@ impl Zustand {
 #[serde(rename_all = "camelCase")]
 struct VerbindungsMeldung {
     verbunden: bool,
+    /// Die Verbindung ist abgebrochen und wird gleich neu versucht.
+    neuer_versuch: bool,
     port: String,
     fehler: Option<String>,
 }
 
-fn lesen(mut verbindung: Box<dyn serialport::SerialPort>, stopp: Arc<AtomicBool>, app: AppHandle, port: String) {
-    let melden = |verbunden: bool, fehler: Option<String>| {
-        let _ = app.emit("verbindung", VerbindungsMeldung { verbunden, port: port.clone(), fehler });
-    };
-    melden(true, None);
+/// Abstand der Versuche, eine abgebrochene Verbindung wieder zu öffnen.
+const NEUER_VERSUCH: Duration = Duration::from_secs(3);
 
+fn oeffnen(port: &str) -> Result<Box<dyn serialport::SerialPort>, String> {
+    let mut verbindung = serialport::new(port, BAUDRATE)
+        .data_bits(DataBits::Eight)
+        .parity(Parity::None)
+        .stop_bits(StopBits::One)
+        .flow_control(FlowControl::None)
+        .timeout(Duration::from_millis(500))
+        .open()
+        .map_err(|e| format!("{port} lässt sich nicht öffnen: {e}"))?;
+    // Das Gerät erwartet DTR, sonst sendet es nicht.
+    verbindung.write_data_terminal_ready(true).map_err(|e| e.to_string())?;
+    Ok(verbindung)
+}
+
+/// Liest, bis getrennt wird. Bricht die Verbindung ab (Adapter gezogen, Ruhezustand),
+/// wird der Port alle paar Sekunden neu geöffnet; laufende Läufe gehen danach weiter.
+fn betreiben(mut verbindung: Box<dyn serialport::SerialPort>, stopp: Arc<AtomicBool>, app: AppHandle, port: String) {
+    let melden = |verbunden: bool, neuer_versuch: bool, fehler: Option<String>| {
+        let _ = app.emit("verbindung", VerbindungsMeldung { verbunden, neuer_versuch, port: port.clone(), fehler });
+    };
+    loop {
+        melden(true, false, None);
+        let Some(fehler) = lesen(verbindung.as_mut(), &stopp, &app) else {
+            melden(false, false, None);
+            return;
+        };
+        melden(false, true, Some(fehler));
+        verbindung = loop {
+            if warten(&stopp, NEUER_VERSUCH) {
+                melden(false, false, None);
+                return;
+            }
+            if let Ok(neu) = oeffnen(&port) {
+                break neu;
+            }
+        };
+    }
+}
+
+/// Wartet die Dauer ab. True, wenn in der Zeit getrennt wurde.
+fn warten(stopp: &AtomicBool, dauer: Duration) -> bool {
+    let schritt = Duration::from_millis(100);
+    let mut gewartet = Duration::ZERO;
+    while gewartet < dauer {
+        if stopp.load(Ordering::Relaxed) {
+            return true;
+        }
+        thread::sleep(schritt);
+        gewartet += schritt;
+    }
+    stopp.load(Ordering::Relaxed)
+}
+
+/// Liest Datensätze, bis getrennt wird (`None`) oder die Verbindung abbricht (Fehlertext).
+fn lesen(verbindung: &mut dyn serialport::SerialPort, stopp: &AtomicBool, app: &AppHandle) -> Option<String> {
     let mut sync = Synchronisierer::default();
     let mut puffer = [0u8; 256];
-    let mut fehler = None;
     while !stopp.load(Ordering::Relaxed) {
         let n = match verbindung.read(&mut puffer) {
             Ok(n) => n,
             Err(e) if e.kind() == ErrorKind::TimedOut => continue,
-            Err(e) => {
-                fehler = Some(format!("Verbindung abgebrochen: {e}"));
-                break;
-            }
+            Err(e) => return Some(format!("Verbindung abgebrochen: {e}")),
         };
-        let roh = &puffer[..n];
-        let _ = app.emit("rohdaten", hex(roh));
+        verarbeiten_roh(app, &mut sync, &puffer[..n]);
+    }
+    None
+}
 
-        let zustand = app.state::<Zustand>();
-        let ts = jetzt();
-        for satz in sync.einspeisen(roh) {
-            let ergebnis = zustand.monitor.lock().unwrap().verarbeiten(satz, ts);
-            match ergebnis {
-                Ok(meldung) => {
-                    let _ = app.emit("datensatz", meldung);
-                }
-                Err(e) => eprintln!("Datenbankfehler: {e}"),
+/// Rohdaten an die Oberfläche geben, in Datensätze zerlegen und aufzeichnen.
+fn verarbeiten_roh(app: &AppHandle, sync: &mut Synchronisierer, roh: &[u8]) {
+    if roh.is_empty() {
+        return;
+    }
+    let _ = app.emit("rohdaten", hex(roh));
+    let zustand = app.state::<Zustand>();
+    let ts = jetzt();
+    for satz in sync.einspeisen(roh) {
+        let ergebnis = zustand.monitor.lock().unwrap().verarbeiten(satz, ts);
+        match ergebnis {
+            Ok(meldung) => {
+                let _ = app.emit("datensatz", meldung);
             }
+            Err(e) => eprintln!("Datenbankfehler: {e}"),
         }
     }
-    melden(false, fehler);
 }
 
 fn hex(daten: &[u8]) -> String {

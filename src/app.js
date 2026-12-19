@@ -464,12 +464,19 @@ async function verbindenUmschalten() {
   }
 }
 
-function zeigeVerbindung({ verbunden: an, port, fehler }) {
-  verbunden = an;
+function zeigeVerbindung({ verbunden: an, neuerVersuch, port, fehler }) {
+  // Während des neuen Versuchs bleibt die Verbindung aus Sicht der Bedienung bestehen:
+  // „Trennen“ beendet auch die Versuche.
+  verbunden = an || neuerVersuch;
   $("verbindung").classList.toggle("an", an);
-  $("verbindung-text").textContent = an ? `${port} · 9600 Baud · verbunden` : "nicht verbunden";
-  $("verbinden").textContent = an ? "Trennen" : "Verbinden";
-  if (fehler) $("verbindung-fehler").textContent = fehler;
+  $("verbindung").classList.toggle("wartet", neuerVersuch);
+  $("verbindung-text").textContent = an
+    ? `${port} · 9600 Baud · verbunden`
+    : neuerVersuch
+      ? `${port} · getrennt · neuer Versuch …`
+      : "nicht verbunden";
+  $("verbinden").textContent = verbunden ? "Trennen" : "Verbinden";
+  $("verbindung-fehler").textContent = fehler ?? "";
 }
 
 function zeigeRohdaten() {

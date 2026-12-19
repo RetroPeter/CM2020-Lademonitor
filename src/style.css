@@ -49,6 +49,7 @@ button, input, select { font: inherit; color: inherit; }
 .verbindung { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--leise); }
 .punkt { width: 8px; height: 8px; border-radius: 50%; background: var(--aus); }
 .verbindung.an .punkt { background: var(--fertig); }
+.verbindung.wartet .punkt { background: var(--laden); }
 .fuss { height: 36px; flex: none; padding: 0 32px; display: flex; align-items: center; gap: 24px; border-top: 1px solid var(--linie); font-size: 12px; color: var(--leise); }
 
 main { flex: 1; min-height: 0; overflow: auto; }
