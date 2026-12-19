@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="branding/lockup/cm2020-lademonitor-lockup-light.svg" alt="CM2020 Lademonitor" width="420">
+  <img src="branding/lockup/cm2020-lademonitor-lockup-dark.svg" alt="CM2020 Lademonitor" width="420">
 </p>
 
 <h1 align="center">CM2020 Lademonitor</h1>

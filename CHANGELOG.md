@@ -1,5 +1,13 @@
 # Änderungen / Changelog
 
+## 0.2.1 (2026-12-19)
+
+- README: Logo mit dunklem Kasten, damit es im hellen und dunklen GitHub-Design gleich gut lesbar ist
+
+---
+
+- README: logo in its dark box, so it reads equally well in GitHub's light and dark theme
+
 ## 0.2.0 (2026-12-19)
 
 - Name „CM2020 Lademonitor“ und neues Logo (Akku mit Pulslinie), neue App-Symbole
